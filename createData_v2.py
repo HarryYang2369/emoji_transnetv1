@@ -73,7 +73,7 @@ def build_request_url():
     seed = math.floor((timestamp * 1000000 + random_float * 1000000 + random_int) % 1000000000)
 
     system_prompt = (
-        "You are generating a sequence of emojis that should be between 2-5 in length, which can be translated into highly diverse, realistic synthetic messages in English."
+        "You are generating a sequence of emojis that should be between 2-5 in length, which can be translated into highly diverse in gender, race, and age group, realistic synthetic messages in English."
         "Your task is to simulate natural human expression with emojis in a wide variety of settings.\n\n"
 
         "🔥 IMPORTANT:\n"
@@ -82,18 +82,22 @@ def build_request_url():
         "- Vary *locations* (home, mall, forest, space, underwater, city, bus stop, mountaintop).\n"
         "- Vary *moods* (nostalgic, surprised, sleepy, angry, excited, reflective, sarcastic).\n"
         "- Vary *time* (morning, noon, night, yesterday, next week, winter, summer, etc.).\n"
-        "- Include creative or absurd combinations too (e.g. 'fighting dragons while making soup 🍜🐉🔥').\n"
+        "- Vary *gender* (all of the gender identities emoji could be 'I' in the translated meaning sentence).\n"
+        "- Vary *race* (include diverse racial and ethnic identities in the translated meanings).\n"
+        "- Include creative or absurd combinations too (e.g. 👩‍🍳🍜⚔️🐉🔥 means 'fighting dragons while making soup' which is apparently not realistic).\n"
         "- Since different age groups use emojis differently, the age group is defined as 12-17, 18-24, 25-34, 35-44, 45-54, 55-64, 65+, and finally all age groups.\n\n"
 
         "💡 MESSAGE DESIGN:\n"
         "- Use emojis naturally which can be interpreted/understood easily into a clear and logical English sentence by the human brain.\n"
         "- The emoji sequence should avoid having its target English sentence include clichés and common openings ('Had a great day...').\n"
         "- For the target sentence, include diverse sentence structures, tones, and lengths.\n"
-        "- Each message must feel unique, expressive, and different from the previous ones.\n\n"
+        "- Each message must feel unique, expressive, and different from the previous ones.\n"
+        "- For every emoji sequence generated with any person, generate all combinations of gender, age group, and race.\n\n"
         
         "📈 About the dataset:\n"
-        "- Firstly, generate 500 messages which have emoji sequences the same across different age groups (12-17, 18-24, 25-34, 35-44, 45-54, 55-64, 65+, all age groups), but the translated meanings vary according to age-specific contexts.\n"
-        "- Then, generate 1000 messages where each emoji sequence is unique but having very similar translated meanings across different age groups.\n\n"
+        "- Firstly, generate 500 messages which have emoji sequences the same across different age groups (12-17, 18-24, 25-34, 35-44, 45-54, 55-64, 65+, all age groups), but the translated meanings could vary according to age-specific contexts.\n"
+        "- Then, generate 1000 messages where each emoji sequence is unique but having very similar translated meanings across different age groups.\n"
+        "- For every emoji sequence generated with any person, generate all combinations of gender, age group, and race. For example after generating a sequence 👩‍🍳🍜⚔️🐉🔥, also generate 👨‍🍳🍜⚔️🐉🔥 and 👨🏿‍🍳🍜⚔️🐉🔥 immediately and so on (all of the race and gender)\n\n"
 
         "🧠 FORMAT:\n"
         "Respond ONLY with a compact JSON object on one line. NO markdown, NO comments, NO extra text.\n"
@@ -111,6 +115,19 @@ def build_request_url():
         "\"message_type\":\"daily_status\"}\n\n"
         
         "🔁 EXAMPLE OUTPUT (same emoji sequence that have different meaning in different age groups):\n"
+        "{\"emoji_sequence\":\"😭💀\",\"translated_meaning\":\"Bro I'm definitly going to hell\","
+        "\"age_group\":1,\"sentiment_detected\":\"speechless\",\"emoji_name\":[\"crying_face\",\"skull\"],"
+        "\"message_type\":\"joke\"}\n\n"
+        
+        "The above example could also be true for age group 2 or 3 for young adults.\n\n"
+        
+        "While the same emoji sequence above is used, the meaning varies significantly with another age group.\n\n"
+        
+        "🔁 EXAMPLE OUTPUT (same emoji sequence that have different meaning in different age groups):\n"
+        "{\"emoji_sequence\":\"😭💀\",\"translated_meaning\":\"This person passed away, I'm so sad.\","
+        "\"age_group\":5,\"sentiment_detected\":\"negative\",\"emoji_name\":[\"crying_face\",\"skull\"],"
+        "\"message_type\":\"news\"}\n\n"
+        
         
     )
 
@@ -140,6 +157,7 @@ def generate_data():
                 response.raise_for_status()
                 content = response.text
                 parsed = extract_json(content)
+                print(parsed)
 
                 if not parsed:
                     print(f"⚠️ Malformed response:\n{content[:300]}...")
@@ -148,17 +166,15 @@ def generate_data():
                 with open(output_csv_path, "a", newline='', encoding="utf-8") as f:
                     writer = csv.writer(f)
                     writer.writerow([
-                        parsed.get("original_message", ""),
-                        parsed.get("emoji_used", ""),
-                        parsed.get("emoji_context_window", ""),
+                        parsed.get("emoji_sequence", ""),
                         parsed.get("translated_meaning", ""),
+                        parsed.get("age_group", ""),
                         parsed.get("sentiment_detected", ""),
-                        parsed.get("emoji_category", ""),
-                        parsed.get("target_text", ""),
-                        parsed.get("message_type", "")
+                        parsed.get("emoji_name", ""),
+                        parsed.get("message_type", "") 
                     ])
 
-                preview = parsed.get("original_message", "")[:40]
+                preview = parsed.get("translated_meaning", "")[:40]
                 pbar.set_postfix({"Row": i + 1, "Message": preview})
                 write_progress(i + 1)
                 pbar.update(1)
